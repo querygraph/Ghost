@@ -36,6 +36,12 @@ it to `chief.sc` and route-claim operations only.
 6. Test create, collision, rename, delete, Curtail timeout, and compensation on
    a disposable deployment before replacing the pinned image digest.
 
+Ghost's explicit `migrating` and `importing` model options bypass per-row remote
+reservations because fixtures and bulk imports run before the complete route
+set can be reconciled. The deployment must stay off public traffic until the
+post-migration/import reconciler succeeds. Ordinary Admin/API writes never set
+this bypass.
+
 Do not merge broad theme, Admin, routing, or database changes into this fork.
 If the single pre-save seam disappears upstream, redesign the adapter rather
 than spreading coordination logic through Ghost.

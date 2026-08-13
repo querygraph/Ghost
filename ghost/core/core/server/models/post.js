@@ -919,6 +919,12 @@ Post = ghostBookshelf.Model.extend({
         }
 
         ops.push(async function reservePublicRoute() {
+            // Ghost's own fixtures/migrations and an operator-controlled bulk
+            // import run before the reconciler stakes their complete route set.
+            // Never use this bypass for ordinary Admin/API writes.
+            if (options.migrating || options.importing) {
+                return;
+            }
             const slug = self.get('slug');
             const previousSlug = self.previous('slug');
             const resource = self.get('type') === 'page' ? 'page' : 'post';
