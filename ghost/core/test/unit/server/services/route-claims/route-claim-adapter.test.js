@@ -35,7 +35,7 @@ describe('RouteClaimAdapter', function () {
         expect(url).to.equal(configured.CURTAIL_ROUTE_API_URL);
         expect(request.headers.authorization).to.equal(`Bearer ${configured.CURTAIL_ROUTE_TOKEN}`);
         expect(JSON.parse(request.body)).to.deep.include({
-            action: 'reserve', hostname: 'chief.sc', path: 'release', oldPath: 'launch', owner: 'ghost', ownerRef: 'post:1', resource: 'post'
+            action: 'reserve', hostname: 'chief.sc', path: '/release', oldPath: '/launch', owner: 'ghost', ownerRef: 'post:1', resource: 'post'
         });
         expect(claim.reservation_token).to.equal(token);
     });

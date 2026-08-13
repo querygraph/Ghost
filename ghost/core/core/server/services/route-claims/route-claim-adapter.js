@@ -53,6 +53,11 @@ class RouteClaimAdapter {
 
     async request(payload) {
         let response;
+        const publicPayload = {
+            ...payload,
+            path: absolutePath(payload.path),
+            ...(payload.oldPath ? {oldPath: absolutePath(payload.oldPath)} : {})
+        };
         try {
             response = await this.fetch(this.env.CURTAIL_ROUTE_API_URL, {
                 method: 'POST',
@@ -60,7 +65,7 @@ class RouteClaimAdapter {
                     authorization: `Bearer ${this.env.CURTAIL_ROUTE_TOKEN}`,
                     'content-type': 'application/json'
                 },
-                body: JSON.stringify({...payload, hostname: this.env.CURTAIL_ROUTE_HOSTNAME, owner: 'ghost'}),
+                body: JSON.stringify({...publicPayload, hostname: this.env.CURTAIL_ROUTE_HOSTNAME, owner: 'ghost'}),
                 signal: AbortSignal.timeout(Number(this.env.CURTAIL_ROUTE_TIMEOUT_MS || 3000))
             });
         } catch (error) {
@@ -93,6 +98,10 @@ class RouteClaimAdapter {
     configurationError() {
         return new errors.IncorrectUsageError({message: 'Ghost route coordination is only partially configured.'});
     }
+}
+
+function absolutePath(value) {
+    return `/${String(value).replace(/^\/+|\/+$/g, '')}`;
 }
 
 module.exports = new RouteClaimAdapter();
