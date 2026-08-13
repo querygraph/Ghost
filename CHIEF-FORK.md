@@ -12,10 +12,10 @@ adapter is disabled when all three variables are absent and fails closed when
 configuration is partial or Curtail cannot authorize a mutation:
 
 ```text
-GHOST_ROUTE_CLAIM_URL
-GHOST_ROUTE_CLAIM_TOKEN
-GHOST_ROUTE_CLAIM_HOSTNAME
-GHOST_ROUTE_CLAIM_TIMEOUT_MS             optional, default 3000
+CURTAIL_ROUTE_API_URL                    `/api/v1/route-claims`
+CURTAIL_ROUTE_TOKEN                      domain/owner/scoped route client
+CURTAIL_ROUTE_HOSTNAME
+CURTAIL_ROUTE_TIMEOUT_MS                 optional, default 3000
 ```
 
 The token is a secret and must never be committed or logged. Curtail restricts

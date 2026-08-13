@@ -1,6 +1,6 @@
 const errors = require('@tryghost/errors');
 
-const REQUIRED = ['GHOST_ROUTE_CLAIM_URL', 'GHOST_ROUTE_CLAIM_TOKEN', 'GHOST_ROUTE_CLAIM_HOSTNAME'];
+const REQUIRED = ['CURTAIL_ROUTE_API_URL', 'CURTAIL_ROUTE_TOKEN', 'CURTAIL_ROUTE_HOSTNAME'];
 
 class RouteClaimAdapter {
     constructor({env = process.env, fetchImpl = globalThis.fetch} = {}) {
@@ -54,14 +54,14 @@ class RouteClaimAdapter {
     async request(payload) {
         let response;
         try {
-            response = await this.fetch(this.env.GHOST_ROUTE_CLAIM_URL, {
+            response = await this.fetch(this.env.CURTAIL_ROUTE_API_URL, {
                 method: 'POST',
                 headers: {
-                    authorization: `Bearer ${this.env.GHOST_ROUTE_CLAIM_TOKEN}`,
+                    authorization: `Bearer ${this.env.CURTAIL_ROUTE_TOKEN}`,
                     'content-type': 'application/json'
                 },
-                body: JSON.stringify({...payload, hostname: this.env.GHOST_ROUTE_CLAIM_HOSTNAME, owner: 'ghost'}),
-                signal: AbortSignal.timeout(Number(this.env.GHOST_ROUTE_CLAIM_TIMEOUT_MS || 3000))
+                body: JSON.stringify({...payload, hostname: this.env.CURTAIL_ROUTE_HOSTNAME, owner: 'ghost'}),
+                signal: AbortSignal.timeout(Number(this.env.CURTAIL_ROUTE_TIMEOUT_MS || 3000))
             });
         } catch (error) {
             throw new errors.MaintenanceError({

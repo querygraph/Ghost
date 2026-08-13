@@ -4,9 +4,9 @@ const {RouteClaimAdapter} = require('../../../../../core/server/services/route-c
 
 describe('RouteClaimAdapter', function () {
     const configured = {
-        GHOST_ROUTE_CLAIM_URL: 'https://suffix.org/api/internal/route-claims',
-        GHOST_ROUTE_CLAIM_TOKEN: 'secret-token',
-        GHOST_ROUTE_CLAIM_HOSTNAME: 'chief.sc'
+        CURTAIL_ROUTE_API_URL: 'https://suffix.org/api/v1/route-claims',
+        CURTAIL_ROUTE_TOKEN: 'secret-token',
+        CURTAIL_ROUTE_HOSTNAME: 'chief.sc'
     };
 
     it('is a no-op when coordination is entirely disabled', async function () {
@@ -17,7 +17,7 @@ describe('RouteClaimAdapter', function () {
     });
 
     it('fails closed when configuration is partial', async function () {
-        const adapter = new RouteClaimAdapter({env: {GHOST_ROUTE_CLAIM_URL: configured.GHOST_ROUTE_CLAIM_URL}, fetchImpl: sinon.stub()});
+        const adapter = new RouteClaimAdapter({env: {CURTAIL_ROUTE_API_URL: configured.CURTAIL_ROUTE_API_URL}, fetchImpl: sinon.stub()});
         try {
             await adapter.reserve({path: 'launch', ownerRef: 'post:1', resource: 'post'});
             expect.fail('expected partial configuration to fail');
@@ -32,8 +32,8 @@ describe('RouteClaimAdapter', function () {
         const adapter = new RouteClaimAdapter({env: configured, fetchImpl: fetch});
         const claim = await adapter.reserve({path: 'release', previousPath: 'launch', ownerRef: 'post:1', resource: 'post'});
         const [url, request] = fetch.firstCall.args;
-        expect(url).to.equal(configured.GHOST_ROUTE_CLAIM_URL);
-        expect(request.headers.authorization).to.equal(`Bearer ${configured.GHOST_ROUTE_CLAIM_TOKEN}`);
+        expect(url).to.equal(configured.CURTAIL_ROUTE_API_URL);
+        expect(request.headers.authorization).to.equal(`Bearer ${configured.CURTAIL_ROUTE_TOKEN}`);
         expect(JSON.parse(request.body)).to.deep.include({
             action: 'reserve', hostname: 'chief.sc', path: 'release', oldPath: 'launch', owner: 'ghost', ownerRef: 'post:1', resource: 'post'
         });
