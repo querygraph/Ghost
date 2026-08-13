@@ -1,0 +1,37 @@
+# chief.sc Ghost fork
+
+This branch is based exactly on upstream Ghost `v6.54.0` at
+`be75e34541cc1ce7b476cec8c513b53519a886aa`.
+
+It carries one production behavior change: post and page slugs are claimed in
+Curtail before Ghost commits them, and deletion tombstones the claim. The
+adapter is disabled when all three variables are absent and fails closed when
+configuration is partial or Curtail cannot authorize a mutation:
+
+```text
+GHOST_ROUTE_CLAIM_URL
+GHOST_ROUTE_CLAIM_TOKEN
+GHOST_ROUTE_CLAIM_HOSTNAME
+GHOST_ROUTE_CLAIM_TIMEOUT_MS             optional, default 3000
+```
+
+The token is a secret and must never be committed or logged. Curtail restricts
+it to `chief.sc` and route-claim operations only.
+
+## Rebase procedure
+
+1. Fetch and verify the desired signed upstream Ghost release tag.
+2. Create a fresh branch at that exact tag.
+3. Replay only the route-claim adapter, its tests, and the small `post.js`
+   integration hunk.
+4. Confirm Ghost still finalizes slugs through the ordered `sequence(ops)` in
+   `Post.onSaving`; the claim must remain after slug generation and before the
+   model write.
+5. Run the adapter unit tests, Ghost post/page model tests, lint, and the
+   production image build.
+6. Test create, collision, rename, delete, Curtail timeout, and compensation on
+   a disposable deployment before replacing the pinned image digest.
+
+Do not merge broad theme, Admin, routing, or database changes into this fork.
+If the single pre-save seam disappears upstream, redesign the adapter rather
+than spreading coordination logic through Ghost.

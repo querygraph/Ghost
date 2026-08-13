@@ -20,6 +20,7 @@ const {Newsletter} = require('./newsletter');
 const {BadRequestError} = require('@tryghost/errors');
 const {mobiledocToLexical} = require('@tryghost/kg-converters');
 const {setIsRoles} = require('./role-utils');
+const routeClaims = require('../services/route-claims/route-claim-adapter');
 
 const messages = {
     isAlreadyPublished: 'Your post is already published, please reload your page.',
@@ -477,10 +478,15 @@ Post = ghostBookshelf.Model.extend({
         return result;
     },
 
-    onDestroying: function onDestroyed(model) {
+    onDestroying: async function onDestroyed(model) {
         ghostBookshelf.Model.prototype.onDestroying.apply(this, arguments);
 
         this.handleAttachedModels(model);
+        await routeClaims.release({
+            path: model.get('slug'),
+            ownerRef: `${model.get('type') === 'page' ? 'page' : 'post'}:${model.id}`,
+            resource: model.get('type') === 'page' ? 'page' : 'post'
+        });
     },
 
     handleAttachedModels: function handleAttachedModels(model) {
@@ -875,6 +881,18 @@ Post = ghostBookshelf.Model.extend({
                 return Promise.resolve();
             });
         }
+
+        ops.push(async function stakePublicRoute() {
+            const slug = self.get('slug');
+            const previousSlug = self.previous('slug');
+            const resource = self.get('type') === 'page' ? 'page' : 'post';
+            await routeClaims.claim({
+                path: slug,
+                previousPath: previousSlug && previousSlug !== slug ? previousSlug : undefined,
+                ownerRef: `${resource}:${self.id}`,
+                resource
+            });
+        });
 
         // NOTE: mobiledoc revisions are no longer created. Any mobiledoc content is converted
         // to lexical earlier in onSaving (so model.get('mobiledoc') is null by this point), which
