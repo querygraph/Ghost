@@ -3,8 +3,11 @@
 This branch is based exactly on upstream Ghost `v6.54.0` at
 `be75e34541cc1ce7b476cec8c513b53519a886aa`.
 
-It carries one production behavior change: post and page slugs are claimed in
-Curtail before Ghost commits them, and deletion tombstones the claim. The
+It carries one production behavior change: post and page slugs receive a
+short-lived Curtail reservation before Ghost writes them. A successful Ghost
+transaction finalizes the reservation; a rollback cancels it, and a slug move
+keeps its old route active until finalization. Deletion tombstones only after
+Ghost succeeds. The
 adapter is disabled when all three variables are absent and fails closed when
 configuration is partial or Curtail cannot authorize a mutation:
 
@@ -26,7 +29,8 @@ it to `chief.sc` and route-claim operations only.
    integration hunk.
 4. Confirm Ghost still finalizes slugs through the ordered `sequence(ops)` in
    `Post.onSaving`; the claim must remain after slug generation and before the
-   model write.
+   model write. Confirm `onSaved` still observes the transaction's `committed`
+   event so finalization occurs on commit and cancellation occurs on rollback.
 5. Run the adapter unit tests, Ghost post/page model tests, lint, and the
    production image build.
 6. Test create, collision, rename, delete, Curtail timeout, and compensation on

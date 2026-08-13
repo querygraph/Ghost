@@ -21,6 +21,7 @@ const {BadRequestError} = require('@tryghost/errors');
 const {mobiledocToLexical} = require('@tryghost/kg-converters');
 const {setIsRoles} = require('./role-utils');
 const routeClaims = require('../services/route-claims/route-claim-adapter');
+const logging = require('@tryghost/logging');
 
 const messages = {
     isAlreadyPublished: 'Your post is already published, please reload your page.',
@@ -39,6 +40,42 @@ const messages = {
 const POST_REVISIONS_COUNT = 25;
 const POST_REVISIONS_INTERVAL_MS = 10 * 60 * 1000; // 10 minutes
 const ALL_STATUSES = ['published', 'draft', 'scheduled', 'sent'];
+
+async function settleRouteReservation(model, options) {
+    const reservation = model.routeClaimReservation;
+    if (!reservation) {
+        return;
+    }
+    delete model.routeClaimReservation;
+
+    if (!options.transacting) {
+        await routeClaims.finalize(reservation);
+        return;
+    }
+    options.transacting.once('committed', (committed) => {
+        const operation = committed ? routeClaims.finalize(reservation) : routeClaims.cancel(reservation);
+        operation.catch(error => logging.error(error));
+    });
+}
+
+function releaseRouteAfterCommit(model, options) {
+    const resource = model.get('type') === 'page' ? 'page' : 'post';
+    const release = () => routeClaims.release({
+        path: model.get('slug'),
+        ownerRef: `${resource}:${model.id}`,
+        resource
+    }).catch(error => logging.error(error));
+
+    if (options.transacting) {
+        options.transacting.once('committed', (committed) => {
+            if (committed) {
+                release();
+            }
+        });
+        return;
+    }
+    release();
+}
 
 let Post;
 let Posts;
@@ -376,8 +413,10 @@ Post = ghostBookshelf.Model.extend({
      * bookshelf-relations listens on `created` + `updated`.
      * We ensure that we are catching the event after bookshelf relations.
      */
-    onSaved: function onSaved(model, options) {
+    onSaved: async function onSaved(model, options) {
         ghostBookshelf.Model.prototype.onSaved.apply(this, arguments);
+
+        await settleRouteReservation(model, options);
 
         if (options.method !== 'insert') {
             return;
@@ -469,6 +508,8 @@ Post = ghostBookshelf.Model.extend({
     onDestroyed: function onDestroyed(model, options) {
         const result = ghostBookshelf.Model.prototype.onDestroyed.apply(this, arguments);
 
+        releaseRouteAfterCommit(model, options);
+
         if (model.previous('status') === 'published') {
             model.emitChange('unpublished', Object.assign({usePreviousAttribute: true}, options));
         }
@@ -478,15 +519,10 @@ Post = ghostBookshelf.Model.extend({
         return result;
     },
 
-    onDestroying: async function onDestroyed(model) {
+    onDestroying: function onDestroying(model) {
         ghostBookshelf.Model.prototype.onDestroying.apply(this, arguments);
 
         this.handleAttachedModels(model);
-        await routeClaims.release({
-            path: model.get('slug'),
-            ownerRef: `${model.get('type') === 'page' ? 'page' : 'post'}:${model.id}`,
-            resource: model.get('type') === 'page' ? 'page' : 'post'
-        });
     },
 
     handleAttachedModels: function handleAttachedModels(model) {
@@ -882,16 +918,22 @@ Post = ghostBookshelf.Model.extend({
             });
         }
 
-        ops.push(async function stakePublicRoute() {
+        ops.push(async function reservePublicRoute() {
             const slug = self.get('slug');
             const previousSlug = self.previous('slug');
             const resource = self.get('type') === 'page' ? 'page' : 'post';
-            await routeClaims.claim({
+            const claim = await routeClaims.reserve({
                 path: slug,
                 previousPath: previousSlug && previousSlug !== slug ? previousSlug : undefined,
                 ownerRef: `${resource}:${self.id}`,
                 resource
             });
+            self.routeClaimReservation = claim?.reservation_token ? {
+                path: slug,
+                ownerRef: `${resource}:${self.id}`,
+                resource,
+                reservationToken: claim.reservation_token
+            } : undefined;
         });
 
         // NOTE: mobiledoc revisions are no longer created. Any mobiledoc content is converted

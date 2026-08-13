@@ -16,15 +16,29 @@ class RouteClaimAdapter {
         return REQUIRED.some(key => Boolean(this.env[key]?.trim())) && !this.enabled;
     }
 
-    async claim({path, previousPath, ownerRef, resource}) {
+    async reserve({path, previousPath, ownerRef, resource}) {
         if (this.partiallyConfigured) {
             throw this.configurationError();
         }
         if (!this.enabled) {
             return;
         }
-        const action = previousPath && previousPath !== path ? 'move' : 'claim';
-        return this.request({action, path, oldPath: previousPath, ownerRef, resource});
+        const response = await this.request({action: 'reserve', path, oldPath: previousPath, ownerRef, resource});
+        return response?.claim;
+    }
+
+    async finalize({path, ownerRef, resource, reservationToken}) {
+        if (!reservationToken) {
+            return;
+        }
+        return this.request({action: 'finalize', path, ownerRef, resource, reservationToken});
+    }
+
+    async cancel({path, ownerRef, resource, reservationToken}) {
+        if (!reservationToken) {
+            return;
+        }
+        return this.request({action: 'cancel', path, ownerRef, resource, reservationToken});
     }
 
     async release({path, ownerRef, resource}) {
